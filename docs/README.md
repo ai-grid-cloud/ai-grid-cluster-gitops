@@ -6,3 +6,5 @@
 - [MaaS smoke test](maas-oidc-smoke/README.md): an end to end check as a tenant user.
 - [Keycloak token inspector](../tools/keycloak-token-inspector/README.md): inspect ID token claims through a local browser sign-in.
 - [MaaS external services](external-services/README.md): what MaaS needs from services the user owns.
+
+- [OSAC single-login](osac-single-login/README.md) — hub federation + `osac-ui-grids` Secret (OSAC-8173)
