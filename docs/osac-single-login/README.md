@@ -146,6 +146,31 @@ Revert the AITenant policy commit; the policy re-enforces `saas` / `tenant-demo`
 follows. Tokens from `saas` / `tenant-demo` stop working on the tenant as soon as the `osac`
 policy merges, until clients move to the `osac` realm.
 
+## Organizations (leave `saas`; tenants live in `osac`)
+
+Provider-console **Organizations** and MaaS `org_id` claims must use the **`osac`** realm, not
+`saas`.
+
+- Realm import: `examples/osac-realm.json` sets `organizationsEnabled: true`. Create Keycloak
+  Organizations (e.g. Grid Tenant 1/2) in that realm after import — realm JSON does not mint live
+  org UUIDs for you.
+- `maas-osac` carries a hardcoded `org_id` claim for the lab’s primary tenant demo; keep it equal to
+  the Keycloak Organization id in `osac` (lab: Grid Tenant 1). Re-point the mapper when orgs are
+  recreated.
+- Console backend Keycloak (`ai-grid-backend-keycloak`) must target the same `osac` issuer that
+  holds those orgs (OSAC management Keycloak or hub stand-in).
+
+## Monitoring org filters need ACM Multicluster Observability
+
+Perses datasource `cluster-prometheus-datasource` queries
+
+`http://rbac-query-proxy.open-cluster-management-observability.svc.cluster.local:8080`
+
+That Service is created only after **MultiClusterObservability** is Ready (gitops
+`apps/acm/manifests/observability/`), which needs object storage (ODF/NooBaa OBC
+`acm-observability-thanos`). Until `rbac-query-proxy` exists, Monitoring loads but org/cluster
+label filters stay empty (Perses 500 / no such host). That is independent of Keycloak single-login.
+
 ## Related
 
 - BFF hubauth: ai-grid-provider-console (`bff/internal/hubauth`)
