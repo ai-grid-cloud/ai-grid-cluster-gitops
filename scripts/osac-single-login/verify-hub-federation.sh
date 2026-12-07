@@ -91,12 +91,9 @@ if hoc get oauthclient ai-grid-proxy >/dev/null 2>&1; then
     bash -c "hoc get oauthclient ai-grid-proxy -o json | jq -e '.redirectURIs | length > 0' >/dev/null"
   uat "proxy OAuthClient secret kept" "Secret ai-grid-proxy-oauth missing in $ns (hub-federation.sh)" \
     bash -c "hoc get secret ai-grid-proxy-oauth -n $ns -o json | jq -e '.data.clientSecret' >/dev/null"
-  # What ./grids-config.sh reads: with GRID_ID set, the OAuthClient's redirect URIs must name it
-  # (https://<osac-ui-host>/api/grids/<GRID_ID>/callback), or the OSAC UI's silent login will fail
-  # on the callback the proxy registered.
-  if [[ -n ${GRID_ID:-} ]]; then
-    uat "OAuthClient callback names GRID_ID" "no redirectURI of ai-grid-proxy contains /api/grids/$GRID_ID/callback: rerun OSAC_PROXY_REDIRECTS=... ./hub-federation.sh with this GRID_ID" \
-      bash -c "hoc get oauthclient ai-grid-proxy -o json | jq -e --arg g \"$GRID_ID\" 'any(.redirectURIs[]; contains(\"/api/grids/\" + \$g + \"/callback\"))' >/dev/null"
-  fi
+  # BFF hub OAuth callback must be registered on the OAuthClient
+  # (https://<provider-console-route>/oauth/callback).
+  uat "OAuthClient has BFF /oauth/callback" "no redirectURI of ai-grid-proxy contains /oauth/callback: rerun OSAC_PROXY_REDIRECTS=https://<console-host>/oauth/callback ./hub-federation.sh" \
+    bash -c "hoc get oauthclient ai-grid-proxy -o json | jq -e 'any(.redirectURIs[]; contains(\"/oauth/callback\"))' >/dev/null"
 fi
 summary

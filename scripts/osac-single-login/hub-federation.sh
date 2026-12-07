@@ -5,7 +5,8 @@
 # imported once this script creates Secret ai-grid-hub-federation), so the OSAC UI proxy can
 # exchange an OSAC session for a hub token. Also: a provider-admin test user in the realm group
 # ai-grid-provider-admins, the ClusterRoleBinding that makes that group's members provider admins,
-# and (when OSAC_PROXY_REDIRECTS is set) the OAuthClient the OSAC UI proxy's grid package uses.
+# and (when OSAC_PROXY_REDIRECTS is set) the OAuthClient the AI Grid provider-console BFF uses
+# for hub OpenShift OAuth (GET /oauth/callback).
 # Safe to rerun. See docs/osac-single-login/README.md.
 #
 # Production mode (OSAC-8563): OSAC_ISSUER names the real OSAC realm on the OSAC management
@@ -159,9 +160,9 @@ jq -n --arg g "$group" '{apiVersion:"rbac.authorization.k8s.io/v1", kind:"Cluste
   metadata:{name:"ai-grid-osac-provider-admin"}, roleRef:{apiGroup:"rbac.authorization.k8s.io", kind:"ClusterRole",
   name:"ai-grid-provider-admin"}, subjects:[{apiGroup:"rbac.authorization.k8s.io", kind:"Group", name:$g}]}' \
   | hoc apply -f - >/dev/null
-# The OSAC UI proxy's OAuthClient (its grid package exchanges codes for hub tokens, PKCE S256).
+# The AI Grid BFF's OAuthClient (hubauth exchanges codes for hub tokens, PKCE S256).
 # OSAC_PROXY_REDIRECTS is a space-separated list of exact callback URIs
-# (https://<osac-ui-host>/api/grids/<grid-id>/callback); without it the client is not created.
+# (https://<provider-console-route>/oauth/callback); without it the client is not created.
 if [[ -n ${OSAC_PROXY_REDIRECTS:-} ]]; then
   ps=$(hoc get secret ai-grid-proxy-oauth -n $ns -o jsonpath='{.data.clientSecret}' 2>/dev/null | base64 -d || true)
   ps=${ps:-$(openssl rand -hex 32)}
@@ -172,7 +173,7 @@ if [[ -n ${OSAC_PROXY_REDIRECTS:-} ]]; then
     type:"Opaque", stringData:{clientID:"ai-grid-proxy", clientSecret:env.PS}}' | hoc apply -f - >/dev/null
   unset ps PS
 fi
-# Record what the OSAC deployment and verify/12-hub-federation.sh need. The ConfigMap normally
+# Record what verify and bff-hub-oauth-config.sh need. The ConfigMap normally
 # comes from the ai-grid-policies app, but a fresh or half-built hub may not have it yet.
 hoc get configmap ai-grid-hub-info -n ai-grid-policies >/dev/null 2>&1 \
   || hoc create configmap ai-grid-hub-info -n ai-grid-policies >/dev/null

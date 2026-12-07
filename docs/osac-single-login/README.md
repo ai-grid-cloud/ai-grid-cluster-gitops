@@ -1,22 +1,25 @@
-# OSAC single-login (hub federation + grids Secret)
+# OSAC single-login (hub federation + BFF hub OAuth)
 
 Owns the **deploy-time** half of [OSAC-8173](https://redhat.atlassian.net/browse/OSAC-8173):
-hub OAuth federation and the `grids.json` Secret the OSAC UI proxy mounts.
+hub OAuth federation and the OAuthClient / secret the **AI Grid provider-console BFF**
+uses for silent hub login.
 
-The **runtime** half (proxy routes, PKCE, Helm mount of `existingSecret`) stays in
-[osac#2765](https://github.com/osac-project/osac/pull/2765). `osac-installer` does **not**
-inline hub grid entries.
+Hub OAuth runtime (PKCE, `/api/v1/hub-auth`, `/oauth/callback`, Perses hub token) lives in
+[ai-grid-provider-console](https://github.com/ai-grid-cloud/ai-grid-provider-console).
+The OSAC UI proxy stays plugin-agnostic (forwards the Keycloak token only); see
+[osac#2765](https://github.com/osac-project/osac/pull/2765) and
+[rawagner’s review](https://github.com/osac-project/osac/pull/2765#issuecomment-7377517234).
 
 ```text
-AI Grid hub (.46 / ACM)              OSAC management cluster
-─────────────────────────            ─────────────────────────
-IdP osac + OAuthClient               Secret osac-ui-grids
-ai-grid-proxy                        (key: grids.json)
-realm-osac (lab) or OSAC_ISSUER        ↑
+AI Grid hub (.46 / ACM)              Console namespace (often OSAC mgmt)
+─────────────────────────            ──────────────────────────────────
+IdP osac + OAuthClient               Secret ai-grid-hub-oauth
+ai-grid-proxy                        (key: clientSecret)
+redirect: …/oauth/callback             ↑
         │                              │
-        └──── grids-config ────────────┘ grids-secret
+        └──── bff-hub-oauth-config ────┘ bff-hub-oauth-secret
                      │
-              OSAC UI: ui.grids.existingSecret=osac-ui-grids
+              Helm: console.hubOAuth.* / HUB_OAUTH_*
 ```
 
 ## Scripts
@@ -27,21 +30,22 @@ Keycloak namespace: `KEYCLOAK_NS` (default `keycloak`; labs often `maas-db`).
 | Script | Purpose |
 |--------|---------|
 | `hub-federation.sh` | Hub IdP, CRB, optional `ai-grid-proxy` OAuthClient |
-| `verify-hub-federation.sh` | Checks IdP / binding / optional realm user |
-| `grids-config.sh` | Emit `grids.json` from live hub state (`GRID_ID`, `GRIDS_OUT`) |
-| `grids-secret.sh` | Apply that file as `Secret/osac-ui-grids` on OSAC |
+| `verify-hub-federation.sh` | Checks IdP / binding / BFF callback on OAuthClient |
+| `bff-hub-oauth-config.sh` | Emit `HUB_OAUTH_*` env from live hub state |
+| `bff-hub-oauth-secret.sh` | Apply Secret for `console.hubOAuth.existingSecret` |
+| `grids-config.sh` / `grids-secret.sh` | Deprecated wrappers → BFF scripts (no `osac-ui-grids`) |
 
 ### Lab (stand-in realm on the hub)
 
 1. Enable `apps/keycloak/components/osac-federation` on the hub Keycloak overlay (or apply
    `realm-osac.yaml` once `Secret/ai-grid-hub-federation` exists).
 2. Deploy the provider console (needs `ClusterRole/ai-grid-provider-admin`).
-3. Federate:
+3. Federate with the **BFF** callback host:
 
 ```bash
 export HUB_KUBECONFIG=/path/to/hub.kubeconfig
 export KEYCLOAK_NS=keycloak   # or maas-db
-export OSAC_PROXY_REDIRECTS="https://osac-ui.example.com/api/grids/my-hub/callback"
+export OSAC_PROXY_REDIRECTS="https://ai-grid-provider-console-ai-grid.apps.example.com/oauth/callback"
 ./scripts/osac-single-login/hub-federation.sh
 ./scripts/osac-single-login/verify-hub-federation.sh
 ```
@@ -53,33 +57,43 @@ Hand off trust into the hub `openshift-config` namespace, then:
 ```bash
 export OSAC_ISSUER=https://keycloak.example.com/realms/osac
 # Secret osac-federation (clientSecret) + ConfigMap osac-federation-ca (ca.crt) already on hub
-OSAC_ISSUER=$OSAC_ISSUER OSAC_PROXY_REDIRECTS="https://osac-ui.example.com/api/grids/my-hub/callback" \
+OSAC_ISSUER=$OSAC_ISSUER \
+OSAC_PROXY_REDIRECTS="https://ai-grid-provider-console-ai-grid.apps.example.com/oauth/callback" \
   ./scripts/osac-single-login/hub-federation.sh
 ```
 
-### Hand grids config to OSAC UI
+### Hand hub OAuth secret to the BFF
 
 ```bash
-GRID_ID=my-hub GRIDS_OUT=/tmp/grids.json ./scripts/osac-single-login/grids-config.sh
+BFF_OUT=/tmp/bff-hub-oauth.env ./scripts/osac-single-login/bff-hub-oauth-config.sh
 
-GRIDS_OUT=/tmp/grids.json \
-OSAC_KUBECONFIG=/path/to/osac.kubeconfig \
-OSAC_NAMESPACE=osac-devel \
-  ./scripts/osac-single-login/grids-secret.sh
+BFF_OUT=/tmp/bff-hub-oauth.env \
+CONSOLE_KUBECONFIG=/path/to/console.kubeconfig \
+CONSOLE_NAMESPACE=ai-grid \
+  ./scripts/osac-single-login/bff-hub-oauth-secret.sh
 ```
 
-Never commit `/tmp/grids.json` (contains the OAuthClient secret).
+Never commit `/tmp/bff-hub-oauth.env` (contains the OAuthClient secret).
 
-### OSAC Helm values (osac#2765)
+### Provider-console Helm values
 
 ```yaml
-ui:
-  grids:
-    existingSecret: osac-ui-grids
-    # leave config.grids empty — this repo owns inventory
+console:
+  hubOAuth:
+    url: https://oauth-openshift.apps.example.com
+    clientId: ai-grid-proxy
+    existingSecret: ai-grid-hub-oauth
+    existingSecretKey: clientSecret
+    idp: osac
+    redirectUrl: https://ai-grid-provider-console-ai-grid.apps.example.com/oauth/callback
+    returnDefault: https://osac-ui.example.com/ai-grid   # OSAC plugin path after login
 ```
+
+kube-auth-proxy must `skip-auth` `/oauth/callback` (chart default). The OSAC plugin proxy
+reaches authenticated APIs on Service `:8080`; the browser hits the Route for the callback.
 
 ## Related
 
-- Proxy contract: `osac-ui` README on OSAC-8173 / osac#2765
+- BFF hubauth: ai-grid-provider-console (`bff/internal/hubauth`)
+- OSAC proxy: forwards Keycloak only (osac#2765; no `/api/grids`)
 - Realm import: `apps/keycloak/components/osac-federation/`
