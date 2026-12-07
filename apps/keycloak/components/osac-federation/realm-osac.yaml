@@ -1,6 +1,7 @@
 # The OSAC single-login realm (OSAC-6437 Phase 1): a slim stand-in for the OSAC management
-# cluster's Keycloak, so the hub's OpenShift OAuth can federate to it and the OSAC UI proxy can
-# exchange an OSAC session for a hub token (OSAC-8173, the osac-ui proxy's grid package).
+# cluster's Keycloak, so the hub's OpenShift OAuth can federate to it and the provider-console
+# BFF can silent-login for a hub token (OSAC-8173). For MaaS clients (maas-osac / maas-api) use
+# examples/osac-realm.json — see docs/osac-single-login/README.md.
 # Production repoints the issuer at the OSAC Keycloak (OSAC_ISSUER, scripts/osac-single-login/hub-federation.sh
 # production mode); the hub-side IdP shape is the same.
 # The hub OAuth callback and the client secret come from Secret ai-grid-hub-federation

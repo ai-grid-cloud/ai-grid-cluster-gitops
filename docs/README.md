@@ -7,4 +7,4 @@
 - [Keycloak token inspector](../tools/keycloak-token-inspector/README.md): inspect ID token claims through a local browser sign-in.
 - [MaaS external services](external-services/README.md): what MaaS needs from services the user owns.
 
-- [OSAC single-login](osac-single-login/README.md) — hub federation + `osac-ui-grids` Secret (OSAC-8173)
+- [OSAC single-login](osac-single-login/README.md) — hub federation + BFF OAuth + MaaS AITenant on `osac` (OSAC-8173 / OSAC-8563)
