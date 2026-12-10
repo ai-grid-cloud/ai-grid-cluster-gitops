@@ -1,0 +1,49 @@
+# Root ApplicationSet for the contrib layer on a dedicated hub: a hub that
+# runs no Grid or RHOAI workloads and therefore no site workloads either.
+# Install it with BOOTSTRAP_PROFILE=dedicated-hub contrib/bootstrap.sh after
+# BOOTSTRAP_PROFILE=dedicated-hub ./bootstrap.sh. It differs from
+# contrib/applicationset.yaml only in the limitador-redis values: the Redis
+# Secret and the Limitador storage are disabled because no Limitador runs on
+# this hub; the ServiceExport still renders for the sites that use the Redis.
+# external-services is the alternative, site-hosted topology: it stays
+# hand-applied and is never generated here.
+apiVersion: argoproj.io/v1alpha1
+kind: ApplicationSet
+metadata:
+  name: contrib-apps
+  namespace: openshift-gitops
+  annotations:
+    argocd.argoproj.io/sync-options: Prune=false,Delete=false
+spec:
+  goTemplate: true
+  goTemplateOptions: ["missingkey=error"]
+  syncPolicy:
+    applicationsSync: sync
+    # Keep deployed resources when the root or a generated Application is removed.
+    preserveResourcesOnDeletion: true
+  generators:
+    - git:
+        repoURL: https://github.com/ai-grid-cloud/ai-grid-cluster-gitops.git
+        revision: HEAD
+        files:
+          - path: contrib/apps/*/application.yaml
+          # Site-hosted MaaS is applied by hand on a labelled-site fleet. A hub
+          # that runs the contrib root itself must not also generate it.
+          - path: contrib/apps/external-services/application.yaml
+            exclude: true
+  template:
+    metadata:
+      name: '{{.metadata.name}}'
+      namespace: '{{.metadata.namespace}}'
+    spec:
+      project: '{{.spec.project}}'
+      destination:
+        server: '{{.spec.destination.server}}'
+        namespace: '{{.spec.destination.namespace}}'
+  templatePatch: |
+    {{- $spec := .spec }}
+    {{- if eq .metadata.name "limitador-redis" }}
+    {{- $params := list (dict "name" "redisSecret.enabled" "value" "false") (dict "name" "limitadorStorage.enabled" "value" "false") }}
+    {{- $_ := set $spec.source "helm" (dict "parameters" $params) }}
+    {{- end }}
+    spec: {{ $spec | toJson }}
