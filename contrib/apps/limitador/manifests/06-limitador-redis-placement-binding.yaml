@@ -22,7 +22,7 @@ spec:
               operator: NotIn
               values:
                 - "true"
-            # The external-services cluster runs Redis itself (apps/external-services).
+            # The external-services cluster runs Redis itself (contrib/apps/external-services).
             - key: ai-grid/external-services
               operator: NotIn
               values:

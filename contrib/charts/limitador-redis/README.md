@@ -1,12 +1,15 @@
 # Shared Limitador Redis
 
-This Application owns the Redis replication cluster and the local Limitador
-storage configuration on the hub.
+This chart renders the Redis replication cluster and the local Limitador
+storage configuration on the hub. The Application in
+`contrib/apps/limitador-redis/application.yaml` installs it.
 
-The Redis Service is exported through Submariner. `rhoai-prerequisites`
-distributes the remote-only `kuadrant-system/limitador-redis` Secret and
-Limitador storage patch, so every gateway site counts against the same Redis
-backed rate-limit counters.
+The Redis Service is exported through Submariner. The `limitador` contrib app
+at `contrib/apps/limitador` distributes the remote-only
+`kuadrant-system/limitador-redis` Secret and the Limitador storage patch. A
+gateway site is one labelled `ai-grid/role=ingress` or `ai-grid/role=combined`.
+Every gateway site then counts requests against the same Redis-backed
+rate-limit counters.
 
 ## Validation
 

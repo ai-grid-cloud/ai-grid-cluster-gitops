@@ -1,3 +1,4 @@
+{{- if .Values.limitadorStorage.enabled }}
 apiVersion: limitador.kuadrant.io/v1alpha1
 kind: Limitador
 metadata:
@@ -11,3 +12,4 @@ spec:
     redis:
       configSecretRef:
         name: limitador-redis
+{{- end }}

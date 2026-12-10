@@ -8,7 +8,7 @@ spec:
   source:
     repoURL: https://github.com/ai-grid-cloud/ai-grid-cluster-gitops.git
     targetRevision: HEAD
-    path: apps/limitador-redis/manifests
+    path: contrib/charts/limitador-redis
   destination:
     server: https://kubernetes.default.svc
     namespace: limitador-redis

@@ -1,0 +1,6 @@
+redisSecret:
+  enabled: true # gates 04-limitador-redis-secret.yaml, the local Redis URL Secret in kuadrant-system
+limitadorStorage:
+  enabled: true # gates 20-limitador-storage.yaml, the local Limitador storage configuration
+serviceExport:
+  enabled: true # gates 06-service-export.yaml, the Submariner ServiceExport
