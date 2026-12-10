@@ -1,3 +1,4 @@
+{{- if eq .Values.mode "read" }}
 apiVersion: postgresql.cnpg.io/v1
 kind: Cluster
 metadata:
@@ -42,3 +43,4 @@ spec:
     limits:
       cpu: "2"
       memory: 4Gi
+{{- end }}

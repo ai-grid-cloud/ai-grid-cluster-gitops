@@ -3,7 +3,7 @@
 # endpoints and answer an authenticated read, before maas-db-config is switched to it. Exits non-zero at the
 # first site that is not ready. Needs oc.
 #
-#   apps/maas-db/check-read-alias.sh <hub kubeconfig> <site kubeconfig>...   # every ingress or combined site
+#   contrib/charts/maas-db/check-read-alias.sh <hub kubeconfig> <site kubeconfig>...   # every ingress or combined site
 #
 # A hub's maas-read-r is an ExternalName to maas-db-ro, so its target's endpoints are checked; a remote
 # site's is CloudNativePG's -r Service of the replica cluster. A remote site's maas-read Cluster must also

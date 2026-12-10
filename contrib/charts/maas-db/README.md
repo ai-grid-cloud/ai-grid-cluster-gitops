@@ -1,9 +1,15 @@
 # MaaS shared PostgreSQL database
 
-This app defines the shared PostgreSQL database for `maas-api`. CloudNativePG
+This chart defines the shared PostgreSQL database for `maas-api`. CloudNativePG
 runs a three-instance writable cluster on the hub, and an ACM-generated
 Argo CD Application defines a one-instance read-only replica for every other
 registered managed cluster.
+
+This directory is the Helm chart the primary and replica Applications render:
+`mode: primary` on the hub, `mode: read` on every other site. The hub-side
+ApplicationSet and policies live in `contrib/apps/maas-db-hub`. The wrapper
+Application, `contrib/apps/maas-db/application.yaml`, only points Argo CD at
+that directory, so the `contrib-apps` root ApplicationSet can discover it.
 
 Generated Applications sync automatically and self-heal configuration drift,
 but do not prune resources that are removed from Git. This keeps the initial
@@ -48,7 +54,7 @@ maas-read-r.maas-db.svc.cluster.local:5432
 `maas-read-ro` switches in two steps, because a maas-api that restarts after
 the Secret changes resolves the new name at once:
 
-1. Deploy the alias (`primary/31-read-service-r.yaml`) and let it
+1. Deploy the alias (`templates/primary/31-read-service-r.yaml`) and let it
    reconcile on every site. Then run the gate against the hub and every ingress
    or combined site; it checks that `maas-read-r` exists, has ready endpoints
    (the hub's through its ExternalName target) and answers an authenticated
@@ -57,7 +63,7 @@ the Secret changes resolves the new name at once:
    left from an earlier hub does not) and is streaming WAL:
 
    ```sh
-   apps/maas-db/check-read-alias.sh <hub kubeconfig> <site kubeconfig>...
+   contrib/charts/maas-db/check-read-alias.sh <hub kubeconfig> <site kubeconfig>...
    ```
 
 2. Only when every site reports `ready`, deploy the policies that name

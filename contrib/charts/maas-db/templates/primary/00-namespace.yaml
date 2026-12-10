@@ -1,3 +1,4 @@
+{{- if eq .Values.mode "primary" }}
 apiVersion: v1
 kind: Namespace
 metadata:
@@ -6,3 +7,4 @@ metadata:
     argocd.argoproj.io/sync-wave: "0"
     # Part of the primary database: deleting the Application never deletes it.
     argocd.argoproj.io/sync-options: Delete=false
+{{- end }}
