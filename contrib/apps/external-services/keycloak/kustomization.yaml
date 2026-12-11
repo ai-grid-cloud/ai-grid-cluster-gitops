@@ -1,9 +1,9 @@
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
-# Keycloak as the hub runs it, without its public-URL Policy: on the external-services cluster
-# that ConfigMap comes from apps/external-services/hub.
+# Keycloak's site overlay, without its public-URL Policy: on the external-services
+# cluster that ConfigMap comes from contrib/apps/external-services/hub.
 resources:
-  - ../../keycloak
+  - ../../keycloak/overlays/site
 patches:
   - patch: |-
       $patch: delete

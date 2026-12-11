@@ -29,24 +29,28 @@ spec:
           - list:
               elements:
                 - component: external-secrets
-                  path: apps/external-secrets/manifests
+                  path: contrib/charts/external-secrets
                   namespace: external-secrets-operator
-                  exclude: ""
                   prune: "true"
                 - component: maas-db
-                  path: apps/maas-db/primary
+                  path: contrib/charts/maas-db
                   namespace: maas-db
-                  exclude: 20-service-export.yaml
+                  parameters:
+                    - name: mode
+                      value: primary
+                    - name: serviceExport.enabled
+                      value: "false"
                   prune: "false"
                 - component: keycloak
-                  path: apps/external-services/keycloak
+                  path: contrib/apps/external-services/keycloak
                   namespace: maas-db
-                  exclude: ""
                   prune: "true"
                 - component: limitador-redis
-                  path: apps/limitador-redis/manifests
+                  path: contrib/charts/limitador-redis
                   namespace: limitador-redis
-                  exclude: 06-service-export.yaml
+                  parameters:
+                    - name: serviceExport.enabled
+                      value: "false"
                   prune: "true"
   template:
     metadata:
@@ -75,10 +79,10 @@ spec:
           - SkipDryRunOnMissingResource=true
   templatePatch: |
     spec:
-      {{- if .exclude }}
+      {{- if hasKey . "parameters" }}
       source:
-        directory:
-          exclude: {{ .exclude | quote }}
+        helm:
+          parameters: {{ .parameters | toJson }}
       {{- end }}
       syncPolicy:
         automated:

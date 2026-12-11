@@ -1,9 +1,10 @@
 apiVersion: argoproj.io/v1alpha1
 kind: Application
 metadata:
-  # Applied by hand on a dedicated hub whose MaaS state runs on a labelled site.
-  # Neither root ApplicationSet generates it: both run that state on the hub
-  # through the keycloak, limitador-redis, external-secrets and maas-db apps.
+  # Applied by hand on a dedicated hub whose MaaS state runs on a labelled
+  # site. The contrib root excludes it: the hub-side topology runs that state
+  # on the hub itself through the maas-db, keycloak, limitador-redis and
+  # external-secrets contrib apps. Do not use both topologies on one fleet.
   name: external-services
   namespace: openshift-gitops
 spec:
@@ -11,7 +12,7 @@ spec:
   source:
     repoURL: https://github.com/ai-grid-cloud/ai-grid-cluster-gitops.git
     targetRevision: HEAD
-    path: apps/external-services/hub
+    path: contrib/apps/external-services/hub
   # maas-db, created untracked, holds the rhoai app's tenant RBAC Role; this
   # app's own objects name the external-services namespace.
   destination:
