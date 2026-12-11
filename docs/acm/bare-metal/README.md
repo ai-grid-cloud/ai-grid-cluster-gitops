@@ -55,7 +55,7 @@ reads them; nothing identifies a site in a shared file.
 | `ai-grid/platform-namespaces=true` | ManagedCluster label | Only managed OpenShift, whose platform owns the Loki operator namespace; not on bare metal. |
 | `ai-grid/platform-cert-manager=true` | ManagedCluster label | Only a site that already runs the platform's cert-manager Operator, before the role label ([cluster onboarding](../cluster-onboarding/README.md#what-the-site-must-provide)). |
 | `ai-grid/machine-network=<cidr with _>` | ManagedCluster label | Only where the provider gateway sees peers as node machine addresses. On the qualified path (OVN-Kubernetes, host-network router) peers arrive from the router node's management address, which the ingress policy group admits; [cluster onboarding](../cluster-onboarding/README.md) says how to observe the path. |
-| `lokistack.storageClassName` and the object-storage mode | `apps/ai-grid-o11y/values-site.yaml` | The hub, before the usage-logs chart syncs ([usage logs](../../../apps/ai-grid-usage-logs/README.md)). |
+| `lokistack.storageClassName` and the object-storage mode | `values/hub/ai-grid-o11y/values.yaml` | The hub, before the first sync ([usage logs](../../../apps/ai-grid-usage-logs/README.md)). |
 | Console backend's Keycloak URL | `KEYCLOAK_BACKEND_URL` to `apps/console/create-secrets.sh` | When the backend cannot trust the ingress CA ([console](../../../apps/console/README.md)). |
 
 ## Deployment order
@@ -63,7 +63,7 @@ reads them; nothing identifies a site in a shared file.
 1. Hub: [hub onboarding](../hub-onboarding/README.md). On a fresh cluster the
    bootstrap script waits for the default Argo CD instance before applying
    anything (`ARGOCD_READY_TIMEOUT_SECONDS`), and the catalog refresh Job's
-   deadline is derived from its waits. Commit `apps/ai-grid-o11y/values-site.yaml`
+   deadline is derived from its waits. Commit `values/hub/ai-grid-o11y/values.yaml`
    with the hub's block class before the first sync.
 2. Sites: import, then label `ai-grid/enabled`; add the MetalLB label (with
    its values file first, if any), then the role. The MaaS home's ingress CA
@@ -75,7 +75,7 @@ reads them; nothing identifies a site in a shared file.
 
 The [getting started](../README.md#verification) checks, plus:
 
-- `apps/maas-db/check-read-alias.sh <hub kubeconfig> <MaaS site kubeconfig>...`
+- `contrib/charts/maas-db/check-read-alias.sh <hub kubeconfig> <MaaS site kubeconfig>...`
   reports every MaaS site's read endpoint ready with an authenticated read.
 - The gateways the role needs hold an address: the MaaS gateway on an ingress
   or combined site, the serving gateway where models run, from the site's pool
@@ -88,7 +88,7 @@ The [getting started](../README.md#verification) checks, plus:
 
 - The read-endpoint switch (`maas-read-r`) deploys after the alias has
   reconciled everywhere; the gate above is the check
-  ([maas-db](../../../apps/maas-db/README.md)).
+  ([maas-db](../../../contrib/charts/maas-db/README.md)).
 - A managed-OpenShift hub carries `ai-grid/platform-namespaces=true` before
   taking a revision with that label; bare-metal clusters need nothing.
 - Withdrawing collection: registration policy out of Git first, then the

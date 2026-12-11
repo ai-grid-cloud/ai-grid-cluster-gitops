@@ -11,7 +11,8 @@ What you bring:
 - Pull credentials for quay.io/rhoai, and registry.stage.redhat.io for pre-release
   model images, given once to the bootstrap script as environment variables.
 - Each site: a default StorageClass. RHOAI monitoring claims 20Gi and 10Gi. A MaaS
-  database replica claims 20Gi on an ingress or combined site.
+  (Models as a Service) database replica claims 20Gi on an ingress or combined
+  site.
 - Each site: two nodes Submariner can use as gateways, and its cloud prerequisites.
 - Each site: a default router the other sites can reach, on 443.
 - Each site: capacity for its models. The samples run on CPU, 10Gi each. A GPU
@@ -23,7 +24,8 @@ What the hub delivers to every site, by policy and Argo CD:
 - Pull Secrets and the image mirror.
 - The grid CA, the site's identity certificate, and its rotation.
 - Grid CRDs, the grid operator and gateways, and RHOAI in the site's role.
-- Submariner, and the MaaS database credentials.
+- Submariner, and the MaaS database credentials when the contrib layer is
+  installed.
 - ACM Search's collector, so the provider console can read the site's GPUs and
   MaaSSubscriptions.
 
@@ -48,19 +50,29 @@ The hub:
 - A combined hub is a site too. Label it like any other cluster. The smallest
   grid is one combined hub.
 - A dedicated hub only manages. Bootstrap it with BOOTSTRAP_PROFILE set to
-  dedicated-hub and label the sites. It is never labelled itself.
+  dedicated-hub for both bootstrap scripts, and label the sites. It is never
+  labelled itself.
 
-The MaaS database primary always runs on the hub. A typical grid is one ingress
-site plus inference sites, or one combined site plus inference sites.
+The MaaS database primary runs on the hub, unless one site holds the external
+services instead ([external services](../external-services/README.md)). A
+typical grid is one ingress site plus inference sites, or one combined site
+plus inference sites.
 
 Bare metal, or any site without a cloud provider: [bare metal](bare-metal/README.md)
 lists what the site brings and declares.
 
 ## 1. Hub
 
-Install Argo CD and ACM, point the fork at itself, run the bootstrap script.
-Argo installs everything under apps, including the grid bootstrap that mints
-the grid ID and delivers each member's identity.
+Install Argo CD and ACM, point the fork at itself, run ./bootstrap.sh then
+contrib/bootstrap.sh. Argo installs the core under apps, including the grid
+bootstrap that mints the grid ID and delivers each member's identity.
+contrib/bootstrap.sh installs the contrib layer: the MaaS database, Keycloak,
+Limitador's Redis, external-secrets and the `limitador` app, whose Policy
+writes the Redis objects on every remote gateway site.
+
+bootstrap.sh alone leaves the core without Keycloak. MaaS then has no backing
+services, and the provider console cannot start, because its Secrets script
+needs Keycloak's Route.
 
 Guide: [hub onboarding](hub-onboarding/README.md).
 
@@ -105,6 +117,7 @@ Guide: [AI project onboarding](ai-project-onboarding/README.md).
 | RHOAI, grid operator and gateways | apps/rhoai |
 | Namespaces, policies, pull secrets | apps/rhoai-prerequisites |
 | Models and MaaS objects | apps/acm-models |
-| MaaS database | apps/maas-db |
 | Submariner | apps/acm/submariner |
 | ACM Search collector on every managed cluster | apps/acm/manifests/search |
+| Demo stand-ins, for services a production environment provides itself, unsupported | contrib/apps |
+| The same components as Helm charts | contrib/charts |

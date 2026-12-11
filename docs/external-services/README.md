@@ -4,7 +4,16 @@ MaaS depends on a database, an OIDC provider and a Redis. In production the user
 
 ## Demo install
 
-Label one cluster `ai-grid/external-services=true` and apply `apps/external-services/application.yaml` on the hub. [apps/external-services](../../apps/external-services/README.md) then installs these on it:
+This is the site-hosted option: the labelled site runs MaaS's state instead of
+the hub. It replaces the contrib root, so never use both on one fleet
+([contrib README](../../contrib/README.md)). Label one cluster
+`ai-grid/external-services=true` and apply
+`contrib/apps/external-services/application.yaml` on the hub. A fleet that
+applied the earlier `apps/external-services/application.yaml` re-applies
+the wrapper from this new path on its next upgrade: the old path is gone
+from the repository, so the applied Application fails its syncs until then.
+[contrib/apps/external-services](../../contrib/apps/external-services/README.md)
+then installs these on the labelled cluster:
 
 | Service | Demo stand-in |
 |---|---|
@@ -41,5 +50,13 @@ plus `http://localhost:8000/callback`.
 
 The demo Keycloak and Gateway hostnames are policy-driven. Policies write the
 database Secret and the Redis Secret, and the tenant Policy finds Keycloak on
-the labelled cluster or the hub. Using your own services means changing those
-Policies. Nothing here has run against user-owned services.
+the labelled cluster or the hub. Other ingress sites also get no read replica
+and no database credentials yet, because both are copied from Secrets on the
+hub, which this topology does not install there. The tenant Policy reads the
+Keycloak client secret from `maas-db/keycloak-secrets` on the hub. The
+labelled cluster runs that Secret instead, so the tenant Policy cannot read
+it on the hub, and the consumer portal's auth proxy gets no client secret.
+The sites still get this cluster's Keycloak CA through the
+`external-services-ingress-ca` ManagedClusterView. Using your own services
+means changing those Policies. Nothing here has run against user-owned
+services.

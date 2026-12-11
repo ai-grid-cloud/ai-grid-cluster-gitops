@@ -124,7 +124,9 @@ cluster-admin rights.
 
 ## Keycloak restart behavior
 
-`apps/keycloak` imports realm `saas` only when it does not exist. The
-backend's Keycloak user and organizations made in the console survive a
-Keycloak restart; Git edits to the realm file reach it through PostSync hooks
-([apps/keycloak/README.md](../keycloak/README.md#realm-imports-and-git-edits)).
+`contrib/apps/keycloak` imports realm `saas` only when it does not exist. It
+is a contrib component, so `contrib/bootstrap.sh` installs it (see
+[contrib/README.md](../../contrib/README.md)). The backend's Keycloak user
+and organizations made in the console survive a Keycloak restart. Git edits
+to the realm file reach it through PostSync hooks
+([contrib/apps/keycloak/README.md](../../contrib/apps/keycloak/README.md#realm-imports-and-git-edits)).
