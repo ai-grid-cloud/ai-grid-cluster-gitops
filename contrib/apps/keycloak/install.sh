@@ -4,7 +4,7 @@ set -Eeuo pipefail
 usage() {
   cat <<'EOF'
 Usage:
-  apps/keycloak/install.sh [--render]
+  contrib/apps/keycloak/install.sh [--render]
 
 Options:
   --render          Print the rendered manifests and do not apply them.
@@ -56,7 +56,7 @@ namespace: $namespace
 EOF
 
 if [[ "$render" == true ]]; then
-  kubectl kustomize --load-restrictor=LoadRestrictionsNone "$tmpdir"
+  kustomize build --load-restrictor=LoadRestrictionsNone "$tmpdir"
   exit 0
 fi
 
@@ -79,12 +79,12 @@ kubectl create configmap keycloak-public-url \
   -n "$namespace" --dry-run=client -o yaml |
   kubectl apply -f -
 
-kubectl kustomize --load-restrictor=LoadRestrictionsNone "$tmpdir" |
+kustomize build --load-restrictor=LoadRestrictionsNone "$tmpdir" |
   kubectl apply -f -
 
 kubectl rollout status deployment/keycloak -n "$namespace" --timeout=300s
 
-kubectl kustomize --load-restrictor=LoadRestrictionsNone "$script_dir/overlays/direct/jobs" \
+kustomize build --load-restrictor=LoadRestrictionsNone "$script_dir/overlays/direct/jobs" \
   > "$tmpdir/realm-sync-jobs.yaml"
 kubectl delete job keycloak-realm-sync-bootstrap keycloak-saas-realm-sync \
   -n "$namespace" --ignore-not-found

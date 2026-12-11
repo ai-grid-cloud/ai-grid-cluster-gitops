@@ -1,7 +1,9 @@
 # Keycloak
 
 This app installs Keycloak through a dedicated Argo CD Application. The
-bootstrap ApplicationSet discovers `apps/keycloak/application.yaml` automatically.
+`contrib-apps` root ApplicationSet in `contrib/applicationset.yaml` creates an
+Application from every `application.yaml` under `contrib/apps`, including this
+one. `contrib/bootstrap.sh` applies that root after `bootstrap.sh`.
 
 ## Deployment scope
 
@@ -13,7 +15,7 @@ maintains Git-owned configuration after installation.
 
 ## Install profiles
 
-The app has two profiles. Each profile is a kustomize overlay.
+The app has three profiles. Each profile is a kustomize overlay.
 
 - `overlays/default` installs Keycloak and the example realms. It adds the
   `grid-tenant-1-idp` and `grid-tenant-2-idp` realms, the example identity
@@ -22,20 +24,26 @@ The app has two profiles. Each profile is a kustomize overlay.
 - `overlays/core` installs Keycloak and only the `saas` broker realm. The core
   realm has the broker client and its signing key. It has no identity
   providers, organizations, or example tenants.
+- `overlays/site` installs the same Keycloak as `overlays/default`, plus the
+  shared local-route-redirect component, which makes the redirect-URI CronJob
+  read the local Route. It keeps
+  both realm-sync Jobs. The `external-services` ApplicationSet installs it,
+  through `contrib/apps/external-services/keycloak`, on the site labelled
+  `ai-grid/external-services=true`.
 
 The `saas` broker mints `org_id` from the identity provider binding. The token
 carries flat `org_id`, `org_name`, and `roles` claims and plain `groups`.
 
 To install only the core realm, set the keycloak Application source path to
-`apps/keycloak/overlays/core`. The default path is
-`apps/keycloak/overlays/default`.
+`contrib/apps/keycloak/overlays/core`. The default path is
+`contrib/apps/keycloak/overlays/default`.
 
 ## Direct install
 
 For a cluster without Argo CD, run:
 
 ```sh
-apps/keycloak/install.sh
+contrib/apps/keycloak/install.sh
 ```
 
 Use `--render` to print the initial manifests without applying them. This output
@@ -43,7 +51,9 @@ excludes the realm sync Jobs in `overlays/direct/jobs`. The script uses
 the default profile and installs in the `maas-db` namespace. It reads the Route
 host assigned by OpenShift and creates the `keycloak-public-url` ConfigMap. It
 does not install or use Argo CD or ACM. It still requires the CloudNativePG
-cluster, External Secrets, and cert-manager to be installed.
+cluster, External Secrets, and cert-manager to be installed. It renders with
+the standalone `kustomize` binary. The kustomize built into `kubectl` fails
+on `overlays/direct`.
 The direct installer creates namespace `maas-db` when it does not exist.
 After Keycloak is ready, it runs the realm sync Jobs in order. A Job is a
 Kubernetes task that runs to completion.
@@ -65,10 +75,11 @@ Kubernetes task that runs to completion.
 - The upstream example `AITenant` resource is intentionally not applied by this
   app; the tenant-facing application should own its consumer configuration.
 
-The Argo CD profiles do not create the `maas-db` namespace or a second
-PostgreSQL cluster. It can initially report missing namespace or resource
-errors until the `maas-db` Application has created the namespace and installed
-the CloudNativePG CRDs. Its retry policy refreshes and retries automatically.
+The Argo CD profiles, default, core and site, do not create the `maas-db`
+namespace or a second PostgreSQL cluster. The Keycloak Application can
+initially report missing namespace or resource errors, until the `maas-db`
+Application has created the namespace and installed the CloudNativePG CRDs.
+Its retry policy refreshes and retries automatically.
 
 ## Generated Secrets
 
@@ -128,24 +139,25 @@ URIs until they are imported again (see
 ## Consumer Portal Redirects
 
 The `keycloak-redirect-uris` CronJob keeps the `tenant-demo` client aligned
-with AI Grid portal callbacks. In the Argo CD profiles, every five minutes it lists
-`ManagedClusters` labelled `ai-grid/enabled=true` and
-`ai-grid/role in (ingress,combined)`, derives each cluster's apps domain from
-its `consoleurl.cluster.open-cluster-management.io` claim, and sets the client's
+with AI Grid portal callbacks. In the default and core profiles, the ones
+installed on the hub, it lists `ManagedClusters` labelled
+`ai-grid/enabled=true` and `ai-grid/role in (ingress,combined)` every five
+minutes. It derives each cluster's apps domain from its
+`consoleurl.cluster.open-cluster-management.io` claim, and sets the client's
 redirect URIs to:
 
 - `https://maas.<cluster-apps-domain>/oauth2/callback` for each site.
 - `http://localhost:8000/callback` for the browserless smoke test.
 
-The direct profile reads the local Keycloak Route instead of listing
-ManagedClusters. It registers `https://maas.apps.<cluster-apps-domain>/oauth2/callback`
-and `http://localhost:8000/callback`. Here, `<cluster-apps-domain>` already starts
-with `apps.`. The direct profile therefore registers an extra `apps.` prefix
-compared with the standard MaaS portal hostname. It does not discover remote
-ingress sites.
+In the direct and site profiles, the CronJob reads the local Keycloak Route
+instead of listing ManagedClusters. It registers
+`https://maas.<cluster-apps-domain>/oauth2/callback`, the same host shape as
+the hub profiles, plus `http://localhost:8000/callback`. It does not discover
+remote ingress sites.
 
-Both profiles replace the complete redirect list. In the Argo CD profiles,
-removing a cluster's ingress or combined role removes its callback on the next run.
+Every profile replaces the complete redirect list. In the default and core
+profiles, removing a cluster's ingress or combined role removes its callback
+on the next run.
 Nothing else changes these
 redirect URIs: a Keycloak restart doesn't re-import the existing `saas` realm,
 and `keycloak-saas-realm-sync` keeps the client's live redirect URIs. Only a
@@ -192,7 +204,7 @@ A new pod imports nothing that exists, so the Deployment rolls without a gap.
 
 An edit to `saas-realm.json` reaches an existing realm through two Argo CD
 PostSync hooks, which run in sync-wave order after every sync of this
-Application (a change under `apps/keycloak`, or a self-heal), once the
+Application (a change under `contrib/apps/keycloak`, or a self-heal), once the
 Keycloak Deployment is healthy:
 
 1. `keycloak-realm-sync-bootstrap` checks that the `keycloak-realm-sync`
@@ -275,7 +287,7 @@ stays for its logs until the next sync replaces it.
 
 `overlays/direct` leaves both hooks out of its first apply because `kubectl`
 does not order them with the Keycloak rollout. `install.sh` runs the same Jobs
-after Keycloak is ready. For later Git edits to `saas`, rerun `apps/keycloak/install.sh`.
+after Keycloak is ready. For later Git edits to `saas`, rerun `contrib/apps/keycloak/install.sh`.
 Each run replaces both Jobs and waits for them in order. The reconciliation
 rules and exclusions above also apply to direct installs.
 
@@ -284,7 +296,7 @@ rules and exclusions above also apply to direct installs.
 `grid-tenant-1-idp` and `grid-tenant-2-idp` stand in for organizations' own
 identity providers, which AI Grid never manages: in production that is the
 organization's Keycloak, Okta, Entra ID or similar
-([docs/organization-identity-providers](../../docs/organization-identity-providers/README.md)). Each realm's `saas-broker`
+([docs/organization-identity-providers](../../../docs/organization-identity-providers/README.md)). Each realm's `saas-broker`
 client sends what any such provider must send in the ID token
 (ODH-ADR-MS-0007), from what the realm's admin manages:
 
@@ -324,7 +336,7 @@ The display label is optional. The generated username and broker
 username but remain two different broker subjects. Bob is the only member of
 group `ai-grid-bob`; the tenant-2 MaaS subscription and auth policy select that
 qualified group. Bob's access therefore survives the use of a generated local
-username. See [organization identity providers](../../docs/organization-identity-providers/README.md)
+username. See [organization identity providers](../../../docs/organization-identity-providers/README.md)
 for the coordinated backend behavior and realm sync prerequisites.
 
 | Realm | User | Groups | Roles | Administers the realm |
@@ -368,13 +380,13 @@ kubectl logs job/keycloak-realm-sync-bootstrap -n maas-db
 kubectl logs job/keycloak-saas-realm-sync -n maas-db
 ```
 
-Offline checks: `apps/keycloak/tests/realm-import-test.sh` and
-`apps/keycloak/tests/redirect-uris-test.sh`. Also run these offline tests:
+Offline checks: `contrib/apps/keycloak/tests/realm-import-test.sh` and
+`contrib/apps/keycloak/tests/redirect-uris-test.sh`. Also run these offline tests:
 
 ```sh
-apps/keycloak/tests/direct-install-test.sh
-uv run --with pyyaml python apps/keycloak/tests/identity-contract-test.py
-uv run python apps/keycloak/tests/identity-smoke-inputs-test.py
+contrib/apps/keycloak/tests/direct-install-test.sh
+uv run --with pyyaml python contrib/apps/keycloak/tests/identity-contract-test.py
+uv run python contrib/apps/keycloak/tests/identity-smoke-inputs-test.py
 ```
 
 The Keycloak database inherits the availability and storage characteristics of

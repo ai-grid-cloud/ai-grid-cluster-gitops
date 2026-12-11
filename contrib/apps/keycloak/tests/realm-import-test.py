@@ -16,7 +16,7 @@
 
 Usage: realm-import-test.py OUT_DIR. For each overlay it writes, under
 OUT_DIR/<overlay>, the files and scripts the containers see, which
-realm-import-test.sh runs. Needs kubectl and PyYAML.
+realm-import-test.sh runs. Needs kustomize and PyYAML.
 """
 
 import ast
@@ -56,7 +56,7 @@ KEYCLOAK_START = [
 
 
 def render(overlay):
-    output = subprocess.check_output(["kubectl", "kustomize", os.path.join(APP, "overlays", overlay)])
+    output = subprocess.check_output(["kustomize", "build", os.path.join(APP, "overlays", overlay)])
     return [document for document in yaml.safe_load_all(output) if document]
 
 
@@ -333,6 +333,7 @@ SYNC_PY = open(os.path.join(APP, "base/manifests/scripts/sync-saas-realm.py")).r
 check_overlay("core", with_examples=False, with_hooks=True)
 check_overlay("default", with_examples=True, with_hooks=True)
 check_overlay("direct", with_examples=True, with_hooks=False)
+check_overlay("site", with_examples=True, with_hooks=True)
 
 # The sync script never overwrites by re-creation, and deletes only the
 # mappers of the file's identity providers that the file dropped.

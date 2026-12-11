@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Renders the Keycloak app and checks the redirect URI reconciler contract.
-# Needs kubectl and PyYAML.
+# Needs kubectl, kustomize and PyYAML.
 set -Eeuo pipefail
 
 HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
@@ -107,4 +107,44 @@ PY
 bash -n "$TMP_DIR/init.sh"
 bash -n "$TMP_DIR/update.sh"
 
-echo "keycloak-redirect-uris tests: 1 ok, 0 failed"
+# Callback output: render every overlay that patches the redirect-URI script,
+# run its discovery block against a stubbed oc, and check the exact URLs.
+for overlay in site direct; do
+  kustomize build "$HERE/../overlays/$overlay" > "$TMP_DIR/$overlay.yaml"
+
+  RENDERED="$TMP_DIR/$overlay.yaml" python3 - "$TMP_DIR" <<'PY'
+import os
+import sys
+import yaml
+
+documents = list(yaml.safe_load_all(open(os.environ["RENDERED"])))
+cron_job = next(document for document in documents
+                if document and document.get("kind") == "CronJob"
+                and document["metadata"]["name"] == "keycloak-redirect-uris")
+init_script = cron_job["spec"]["jobTemplate"]["spec"]["template"]["spec"]
+init_script = init_script["initContainers"][0]["command"][2]
+with open(sys.argv[1] + "/overlay-init.sh", "w") as stream:
+    stream.write(init_script)
+PY
+
+  sed "s|/shared/redirect-uris|$TMP_DIR/out-$overlay|g" \
+    "$TMP_DIR/overlay-init.sh" > "$TMP_DIR/overlay-init-$overlay.sh"
+  bash -n "$TMP_DIR/overlay-init-$overlay.sh"
+
+  mkdir -p "$TMP_DIR/bin-$overlay"
+  cat > "$TMP_DIR/bin-$overlay/oc" <<'OC'
+#!/usr/bin/env bash
+echo 'keycloak-maas-db.apps.cb-test.example.com'
+OC
+  chmod +x "$TMP_DIR/bin-$overlay/oc"
+
+  PATH="$TMP_DIR/bin-$overlay:$PATH" bash "$TMP_DIR/overlay-init-$overlay.sh"
+
+  cat > "$TMP_DIR/expected-$overlay" <<'EOF'
+http://localhost:8000/callback
+https://maas.apps.cb-test.example.com/oauth2/callback
+EOF
+  diff -u "$TMP_DIR/expected-$overlay" "$TMP_DIR/out-$overlay"
+done
+
+echo "keycloak-redirect-uris tests: 3 ok, 0 failed"

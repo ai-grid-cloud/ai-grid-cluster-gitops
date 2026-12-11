@@ -5,9 +5,9 @@ here="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 tmpdir="$(mktemp -d)"
 trap 'rm -rf "$tmpdir"' EXIT
 
-kubectl kustomize --load-restrictor=LoadRestrictionsNone \
+kustomize build --load-restrictor=LoadRestrictionsNone \
   "$here/../overlays/direct" > "$tmpdir/initial.yaml"
-kubectl kustomize --load-restrictor=LoadRestrictionsNone \
+kustomize build --load-restrictor=LoadRestrictionsNone \
   "$here/../overlays/direct/jobs" > "$tmpdir/jobs.yaml"
 
 if grep -Eq 'kind: (Placement|PlacementBinding|Policy)$' "$tmpdir/initial.yaml"; then

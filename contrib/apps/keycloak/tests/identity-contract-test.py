@@ -11,8 +11,8 @@ import yaml
 
 
 APP = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
-ROOT = os.path.normpath(os.path.join(APP, "../.."))
-OVERLAYS = ("core", "default", "direct")
+ROOT = os.path.normpath(os.path.join(APP, "../../.."))
+OVERLAYS = ("core", "default", "direct", "site")
 FIRST_BROKER_LOGIN_FLOW = "first broker login"
 LOCAL_MAPPER = "AI Grid local username"
 PREFERRED_USERNAME_MAPPER = "AI Grid preferred username"
@@ -20,7 +20,7 @@ ORG_2 = "53d4f57e-3588-55e8-b96c-4ec54a7c42fa"
 
 
 def render(overlay):
-    output = subprocess.check_output(["kubectl", "kustomize", os.path.join(APP, "overlays", overlay)])
+    output = subprocess.check_output(["kustomize", "build", os.path.join(APP, "overlays", overlay)])
     return [document for document in yaml.safe_load_all(output) if document]
 
 

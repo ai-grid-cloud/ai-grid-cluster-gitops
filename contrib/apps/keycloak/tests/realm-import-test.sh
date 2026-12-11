@@ -3,7 +3,7 @@
 # (realm-import-test.py), then runs the rendered init container script: every
 # realm goes to the create-only import, and the sync hook renders saas with only
 # the values it is given.
-# Needs kubectl and PyYAML.
+# Needs kustomize and PyYAML.
 set -Eeuo pipefail
 
 HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
@@ -14,7 +14,7 @@ python3 "$HERE/realm-import-test.py" "$TMP_DIR"
 
 bash -n "$HERE/../base/manifests/scripts/render-realm.sh"
 python3 -c 'import ast, sys; ast.parse(open(sys.argv[1]).read())' "$HERE/../base/manifests/scripts/sync-saas-realm.py"
-for overlay in core default direct; do
+for overlay in core default direct site; do
   bash -n "$TMP_DIR/$overlay/init.sh"
   bash -n "$TMP_DIR/$overlay/start.sh"
 done
@@ -42,7 +42,7 @@ check_rendered() {
 }
 
 # The init container, with every value it gets from the Deployment.
-for overlay in core default; do
+for overlay in core default site; do
   (
     for name in "${all_placeholders[@]}"; do
       export "$name=test-$name"
@@ -69,7 +69,7 @@ render_with() {
   env -i PATH="$PATH" "${values[@]}" bash "$HERE/../base/manifests/scripts/render-realm.sh" \
     < "$TMP_DIR/$overlay/opt/keycloak/realm-import-source/saas-realm.json"
 }
-for overlay in core default; do
+for overlay in core default site; do
   render_with "$overlay" > "$TMP_DIR/$overlay/sync-rendered.json"
   check_rendered "$TMP_DIR/$overlay/sync-rendered.json"
   cmp -s "$TMP_DIR/$overlay/sync-rendered.json" "$TMP_DIR/$overlay/opt/keycloak/data/import/create-only/saas-realm.json"
