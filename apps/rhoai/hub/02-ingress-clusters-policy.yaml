@@ -16,7 +16,7 @@ spec:
     # DSCI custom bundle, which RHOAI publishes as odh-ca-bundle.crt). The CA
     # is the home's default ingress CA: on the hub, read directly; on an
     # external-services home, read through the ManagedClusterView that
-    # apps/external-services creates. Until one is available it renders the
+    # contrib/apps/external-services creates. Until one is available it renders the
     # placeholder only, and the watched lookups re-render it later.
     - objectDefinition:
         apiVersion: policy.open-cluster-management.io/v1
