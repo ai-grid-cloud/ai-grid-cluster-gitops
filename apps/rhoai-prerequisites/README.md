@@ -14,8 +14,6 @@ grid-bootstrap image from the same registry. Other managed clusters get nothing:
   for `quay.io/rhoai` mirrored operator-bundle pulls, and for every other registry the hub
   Secret holds, such as `registry.stage.redhat.io` for the
   `registry.redhat.io/rhaii*` mirrors that model images pull through.
-- the Limitador Redis configuration, on remote ingress and combined sites only, that shares MaaS rate-limit
-  counters through the Submariner service import.
 - the hub-only addon registration of `rhai-metrics` and of `ai-grid-dashboard-platform-metrics`
   (the GPU metric the AI Grid dashboards need beyond ACM's default list) and, on enabled grid sites,
   the NetworkPolicy admitting the local ACM agents to each RHOAI collector's
@@ -237,23 +235,10 @@ The policy retains its RBAC and the Subscription's env var on deletion or desele
 During retirement, remove the compatibility ClusterRoleBinding and ClusterRole through
 GitOps. The leftover env var has no effect.
 
-## Shared Limitador Redis
+## Limitador Redis
 
-`apps/limitador-redis` owns the Redis instance and its local Limitador storage
-configuration on the hub. On every other managed cluster, the
-`rhoai-limitador-redis` Policy creates the `limitador-redis` namespace needed
-for the Submariner `ServiceImport`, the `kuadrant-system/limitador-redis`
-Secret, and the `Limitador/limitador` Redis storage reference. Remote
-Limitadors therefore use:
-
-```text
-redis://limitador-redis-master.limitador-redis.svc.clusterset.local:6379
-```
-
-The local Redis NetworkPolicy permits Submariner GlobalNet traffic
-(`242.0.0.0/8`). The policy intentionally excludes the hub so the
-existing local Argo Application remains the sole owner of the Redis and local
-Limitador storage resources.
+The Limitador Redis configuration lives in `contrib/apps/limitador`, which
+`contrib/bootstrap.sh` installs [contrib/README.md](../../contrib/README.md).
 
 ## Create the hub Secret
 
@@ -287,8 +272,4 @@ kubectl --context "$SPOKE_CONTEXT" -n openshift-config get secret pull-secret \
   -o custom-columns='NAME:.metadata.name,TYPE:.type'
 kubectl --context "$SPOKE_CONTEXT" -n rhoai-prerequisites get configurationpolicy \
   rhoai-global-pull-secret
-kubectl --context "$SPOKE_CONTEXT" -n limitador-redis get serviceimport \
-  limitador-redis-master
-kubectl --context "$SPOKE_CONTEXT" -n kuadrant-system get limitador limitador \
-  -o jsonpath='{.spec.storage.redis.configSecretRef.name}{"\n"}'
 ```

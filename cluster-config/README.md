@@ -6,17 +6,18 @@ which deploys the fleet-wide `cluster-config` ApplicationSet.
 
 ## Deployment
 
-> **Warning:** Audit [cluster-admins.yaml](cluster-admins.yaml) in your fork before
-> bootstrap, direct Application deployment, or enabling `cluster-config` on an
-> existing hub. Every listed username receives OpenShift cluster-admin and Argo CD
-> administrator access on the hub. The supplied file is populated and overrides
-> the empty list in `values.yaml`. Keep only your intended administrators, or set
-> `cluster_admins: []` if no Git-managed administrators are intended.
+> **Warning:** Audit
+> [00-group.yaml](../contrib/apps/cluster-admins/manifests/00-group.yaml) in
+> your fork before applying the cluster-admins Application. Every listed
+> username receives OpenShift cluster-admin and Argo CD administrator access
+> on the hub. The supplied manifest carries the maintainers' working list.
+> Keep only your intended administrators.
 
-Commit and push the reviewed list before the first bootstrap or direct deployment.
-When enabling `cluster-config` on an existing hub, include the reviewed list in
-the same Git revision: automated reconciliation can grant access as soon as it
-is pushed. The OCM-managed `cluster-admins` Group has separate membership.
+Commit and push the reviewed list before applying the Application by hand:
+its sync grants access as soon as the revision is pushed. Bootstrap itself
+deploys no admin group on either profile, so you make this audit only when
+you opt in through the cluster-admins Application. The OCM-managed
+`cluster-admins` Group has separate membership.
 
 Both bootstrap profiles include `cluster-config/application.yaml`: the standard
 root discovers it and the dedicated-hub root lists it explicitly. After the
@@ -51,28 +52,18 @@ Two owners, two groups:
   declares it, so Argo CD self-healing never overwrites OCM's member list.
   Its members hold Argo CD admin through the OpenShift GitOps operator's
   default RBAC policy.
-- The `ai-grid-admins` Group is Git-owned. Its members are the
-  `cluster_admins` list (per deployment: [`values.yaml`](values.yaml) leaves
-  it empty, a deployment lists its users in
-  [`cluster-admins.yaml`](cluster-admins.yaml)), it receives cluster-admin
-  through the Git-owned `cluster-admin-ai-grid-admins` ClusterRoleBinding,
-  and Argo CD admin through `spec.rbac.policy` in the ArgoCD CR
-  (`apps/gitops-config/manifests/argocd.yaml`).
+- The `ai-grid-admins` Group and its
+  `cluster-admin-ai-grid-admins` ClusterRoleBinding are deployment
+  configuration, not grid infrastructure, and live in the opt-in
+  [contrib/apps/cluster-admins](../contrib/apps/cluster-admins) application:
+  excluded from contrib discovery, applied by hand, carrying the maintainers'
+  working member list. Members still hold Argo CD admin through
+  `spec.rbac.policy` in `apps/gitops-config/manifests/argocd.yaml`, which
+  stays core.
 
-Both the Group and its binding are rendered only when `hubResources.enabled`
-  is true, matching the Submariner gateway pattern: Argo CD and the OCM-owned
-  group are hub concerns; spokes need no admin group. The hub uses Argo CD's
-  in-cluster destination so the controller's ServiceAccount, rather than the
-  ACM addon ServiceAccount, applies its RBAC.
-
-Editing `cluster_admins` edits Group membership only; the binding is
-  unaffected. The former per-user `cluster-admin-<user>` bindings are gone;
-  they prune on the first automated sync after this change. Argo creates the
-  Group and group binding before pruning the per-user bindings, so admin
-  access never gaps. The removed `gitops-config` Group manifest orphans the
-  live `cluster-admins` Group (that Application runs with `prune: false`);
-  because it is no longer Git-owned, a future removal of `ai-grid-admins`
-  would require manual deletion of the Group and its binding.
+The hub uses Argo CD's in-cluster destination so the controller's
+ServiceAccount, rather than the ACM addon ServiceAccount, applies the
+hub-only ACM resources.
 
 ## Submariner gateway nodes
 
@@ -92,13 +83,16 @@ instead of node ports.
 
 ### Adding or removing an admin
 
-Edit `cluster-admins.yaml` and commit. The hub's generated Application syncs
-automatically (prune and self-heal are enabled):
+Edit `contrib/apps/cluster-admins/manifests/00-group.yaml` in your fork and
+commit. The application is hand-applied and syncs automatically (prune and
+self-heal are enabled), so membership follows the commit on the next sync:
 
-- Adding a username to `cluster_admins` adds it to the `ai-grid-admins` Group
-  on the hub, granting cluster-admin and Argo CD admin, on the next sync.
-- Removing a username removes it from the Group, revoking both. OCM
-  administrators on `cluster-admins` are unaffected either way.
+- Adding a username to the Group grants cluster-admin and Argo CD admin.
+- Removing a username revokes both. OCM administrators on `cluster-admins`
+  are unaffected either way.
+
+For the pruning-safe hand-over from the previous in-chart rendering, see the
+[contrib app's README](../contrib/apps/cluster-admins/README.md#hand-over-from-cluster-config).
 
 The chart is stored in this repository at [`chart/`](chart/); the Application
 uses the same multi-source pattern as the OSAC apps (chart path plus a
@@ -124,38 +118,32 @@ templates are gated by this parameter, so spokes render no resources.
 
 ### Constraints
 
-- `cluster_admins` entries are Kubernetes usernames. Group members are not
-  constrained to DNS-1123 resource names, so IdP-qualified usernames such as
-  `user@domain` are valid.
-- The Group is granted access via a `kind: Group` subject. A member that has
-  never authenticated is inert until its first login; the Group and binding
-  are created regardless.
-- The Group and binding are hub-only (`hubResources.enabled`); all their
-  resources are cluster-scoped, so `spec.destination.namespace` is only
-  present to satisfy the ApplicationSet template; no namespace is created.
+- The rendered resources live in a namespace the chart creates itself
+  (`submariner-gateway-nodes`). `spec.destination.namespace` is only there
+  to satisfy the ApplicationSet template, so nothing renders into
+  `openshift-gitops`.
 
 ### Validation
 
 Local:
 
 ```sh
-helm lint cluster-config/chart -f cluster-config/values.yaml -f cluster-config/cluster-admins.yaml
-helm template cluster-config/chart -f cluster-config/values.yaml -f cluster-config/cluster-admins.yaml
+helm lint cluster-config/chart -f cluster-config/values.yaml
+helm template cluster-config/chart -f cluster-config/values.yaml
 helm template cluster-config/chart -f cluster-config/values.yaml \
-  -f cluster-config/cluster-admins.yaml \
   --set hubResources.enabled=true
 ```
 
 Live: after pushing, the `apps` ApplicationSet updates the `cluster-config`
 Application, and the fleet ApplicationSet creates one Application for each
-ACM managed cluster. Confirm the generated Applications and bindings:
+ACM managed cluster. Confirm the generated Applications:
 
 ```sh
 kubectl -n openshift-gitops get applications \
   -l argocd.argoproj.io/application-set-name=cluster-config
-oc -n openshift-gitops get application cluster-admins
-oc get group ai-grid-admins
-oc get clusterrolebinding cluster-admin-ai-grid-admins
+oc -n openshift-gitops get application cluster-config
 ```
 
-The `cluster-admins` query should return `NotFound` after migration.
+The admin Group and its binding belong to the contrib application. Verify
+them with the commands in
+[contrib/apps/cluster-admins/README.md](../contrib/apps/cluster-admins/README.md#verify).

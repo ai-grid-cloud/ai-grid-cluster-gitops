@@ -11,23 +11,13 @@ git clone https://github.com/<you>/ai-grid-cluster-gitops.git
 cd ai-grid-cluster-gitops
 ```
 
-> **Warning:** Audit [cluster-config/cluster-admins.yaml](../../../cluster-config/cluster-admins.yaml)
-> in your fork before bootstrap or enabling `cluster-config` on an existing hub.
-> Every listed username receives OpenShift cluster-admin and Argo CD administrator
-> access on the hub. The supplied file is populated and overrides the empty list
-> in `cluster-config/values.yaml`. Keep only your intended administrators, or set
-> `cluster_admins: []` if no Git-managed administrators are intended.
-
-Commit and push the reviewed list together with your fork's Argo source changes
-before the first bootstrap. For an existing hub, include the reviewed list in the
-revision that enables `cluster-config`; automated reconciliation can grant access
-as soon as that revision is pushed.
+Neither bootstrap script deploys an administrator group, so no one gains access when you install this repository. Git-managed administrators are opt-in through [cluster-admins](../../../contrib/apps/cluster-admins), applied by hand. Audit [its member manifest](../../../contrib/apps/cluster-admins/manifests/00-group.yaml) before applying it, because every listed username receives OpenShift cluster-admin and Argo CD administrator access.
 
 Point the fork's Argo sources at itself and push:
 
 ```bash
 scripts/set-tenant-repo.sh https://github.com/<you>/ai-grid-cluster-gitops.git main
-git commit -am "Configure fork sources and hub administrators" && git push
+git commit -am "Configure fork sources" && git push
 ```
 
 Use your actual fork URL and replace `main` with your deployment branch.
@@ -47,15 +37,20 @@ oc create namespace redhat-ai-grid
 oc create namespace redhat-ods-operator
 ```
 
-For all installations, set the pull secrets and run bootstrap:
+For an install with the demo services, set the pull secrets and run both bootstrap scripts:
 
 ```bash
 export RHOAI_QUAY_PULL_SECRET=<base64 of user:password for quay.io/rhoai>
-export RHOAI_STAGE_PULL_SECRET=<base64 of user:password for registry.stage.redhat.io>   # needed for model images pulled through the rhaii mirrors
+export RHOAI_STAGE_PULL_SECRET=<base64 of user:password for registry.stage.redhat.com>   # needed for model images pulled through the rhaii mirrors
 ./bootstrap.sh
+contrib/bootstrap.sh
 ```
 
-bootstrap.sh installs the openshift-gitops-operator Subscription, waits for the Argo CRDs, sets the Argo CD application controller's resources from apps/gitops-config/manifests/argocd.yaml, and then applies a root ApplicationSet over apps/*/application.yaml. Argo then syncs every app from the fork.
+An environment that provides the database, identity provider and Redis itself
+runs only `./bootstrap.sh` and points the tenant Policy at its own services
+([MaaS external services](../external-services/README.md)).
+
+bootstrap.sh installs the openshift-gitops-operator Subscription, waits for the Argo CRDs, sets the Argo CD application controller's resources from apps/gitops-config/manifests/argocd.yaml, and then applies a root ApplicationSet over apps/*/application.yaml. Argo then syncs every app from the fork. contrib/bootstrap.sh applies the contrib root ApplicationSet. It installs the demo stand-ins that MaaS and the provider console depend on: the maas-db primary, Keycloak, Limitador's Redis and external-secrets. The same root generates the `limitador` app, whose Policy writes the Redis objects on every remote gateway site. bootstrap.sh alone leaves the core without Keycloak: MaaS then has no backing services, and the provider console cannot start, because its Secrets script needs Keycloak's Route.
 
 After `bootstrap.sh` completes, run this manual check. `READY` confirms registration
 prerequisites only; it does not check MultiClusterHub completion or Argo cluster
@@ -81,7 +76,7 @@ On a dedicated hub, the `dedicated-hub-root` Application syncs bootstrap/dedicat
 oc apply -f bootstrap/dedicated-hub/applicationset.yaml
 ```
 
-Every Application it generates syncs from Git on its own.
+Every Application a root generates syncs from Git on its own. After a change to contrib/applicationset.yaml or contrib/applicationset-dedicated-hub.yaml, rerun contrib/bootstrap.sh with the same BOOTSTRAP_PROFILE.
 
 Both roots set `preserveResourcesOnDeletion: true`: deleting a root, or removing an app from its generator, removes the Application but leaves its deployed resources running, so clean those up separately. An explicit cascading delete from the Argo UI or API can still delete an Application's unprotected resources.
 
@@ -150,17 +145,16 @@ Verify: membership policies Compliant, each member's GridNetwork Active with the
 
 A dedicated hub runs ACM, cert-manager and grid-enrollment, and no Grid or RHOAI workloads. Bootstrap it with the dedicated-hub profile:
 
-First review and commit your [administrator list](../../../cluster-config/cluster-admins.yaml)
-as described [above](#installing-argo-cd); this profile deploys `cluster-config`
-automatically and grants the listed users access on the hub.
+This profile deploys `cluster-config` automatically, which installs the Submariner gateway-node policy on the hub. It still deploys no administrator group, so hub administrators remain opt-in through [cluster-admins](../../../contrib/apps/cluster-admins), as described [above](#installing-argo-cd).
 
 ```bash
 BOOTSTRAP_PROFILE=dedicated-hub ./bootstrap.sh
+BOOTSTRAP_PROFILE=dedicated-hub contrib/bootstrap.sh
 ```
 
-Its root ApplicationSet, [bootstrap/dedicated-hub/applicationset.yaml](../../../bootstrap/dedicated-hub/applicationset.yaml), syncs acm, acm-models, ai-grid-o11y, ai-grid-policies, ai-grid-spokes, argo-registration, cert-manager, cluster-config, console, external-secrets, gitops-config, grid-bootstrap, keycloak, limitador-redis, maas-db, metallb, odf, rhoai and rhoai-prerequisites. ACM syncs the full [apps/acm/manifests](../../../apps/acm/manifests) — core, observability, search and Submariner — with [apps/odf](../../../apps/odf) supplying the object storage observability needs. The default ApplicationSet skips [apps/cert-manager](../../../apps/cert-manager), because on a combined hub the RHOAI app installs cert-manager.
+Its root ApplicationSet, [bootstrap/dedicated-hub/applicationset.yaml](../../../bootstrap/dedicated-hub/applicationset.yaml), syncs acm, acm-models, ai-grid-o11y, ai-grid-policies, ai-grid-spokes, ai-grid-usage-logs, argo-registration, cert-manager, cluster-config, console, gitops-config, grid-bootstrap, metallb, odf, rhoai and rhoai-prerequisites. The MaaS state (maas-db, keycloak, limitador-redis and external-secrets) and the `limitador` app come from the contrib layer, which BOOTSTRAP_PROFILE=dedicated-hub contrib/bootstrap.sh installs. ACM syncs the full [apps/acm/manifests](../../../apps/acm/manifests) — core, observability, search and Submariner — with [apps/odf](../../../apps/odf) supplying the object storage observability needs. The default ApplicationSet skips [apps/cert-manager](../../../apps/cert-manager), because on a combined hub the RHOAI app installs cert-manager.
 
-[cluster-config](../../../cluster-config) deploys its own ApplicationSet, which waits for ACM cluster registration. On the hub, it loads `cluster-config/cluster-admins.yaml` to populate the `ai-grid-admins` Group and also installs the Submariner gateway-node policy. Together with gitops-config, this grants the listed users cluster-admin and Argo CD admin access.
+[cluster-config](../../../cluster-config) deploys its own ApplicationSet, which waits for ACM cluster registration. On the hub, it installs the Submariner gateway-node policy. The `ai-grid-admins` Group does not come from the chart: it lives in the opt-in [cluster-admins](../../../contrib/apps/cluster-admins) application, applied by hand.
 
 The root generates all Applications except ODF directly from Git, so ACM and argo-registration can start on a fresh hub without an existing Argo cluster registration. ODF is generated separately once the local-cluster registration carries the openshiftVersion-major-minor label; its operator channel then matches that version. Until registration and the version label are available, ODF is absent and ACM observability may wait for its object storage. Verify that acm and argo-registration exist immediately, then check registration and the version label if odf does not appear. An ApplicationSet success condition alone does not confirm that the expected Applications were generated.
 
@@ -170,7 +164,7 @@ ODF installs into openshift-storage, which OLM allows only one OperatorGroup. Th
 
 acm-models brings the sample model and its MaaS objects, to AI Grid sites by role, and the provider console's catalog: its AppProjects and ApplicationSets, which deliver the models and subscriptions the console commits (see [Provider console](#provider-console)). Its GitOpsCluster would duplicate argo-registration, so it stays out.
 
-The hub runs MaaS's shared state: the maas-db primary, Keycloak and Limitador's Redis. Sites reach them over Submariner, and ingress and combined sites get a maas-db read replica. To hold that state on one site instead, label it ai-grid/external-services=true and apply [apps/external-services](../../../apps/external-services)/application.yaml, which installs them there. Do not use both. Neither root ApplicationSet generates external-services, so a hub that runs the state itself carries no external-services Placement.
+The hub runs MaaS's shared state: the maas-db primary, Keycloak and Limitador's Redis, all from the contrib layer. Sites reach them over Submariner, and ingress and combined sites get a maas-db read replica. To hold that state on one site instead, label it ai-grid/external-services=true and apply [contrib/apps/external-services](../../../contrib/apps/external-services)/application.yaml, which installs them there. Do not use both: both install the same database, identity provider, Redis and secret operator, so a fleet would run two of each. No root ApplicationSet generates external-services, so a hub that runs the state itself carries no external-services Placement.
 
 The profile sets two grid-bootstrap values for a new grid on its own hub: external.certManager.ca.mode Generate, and managedClusters.createClusterSetBinding true, since no RHOAI app binds ClusterSet global into redhat-ai-grid there. Keep Generate for the life of the hub: its CA is a cert-manager Certificate.
 
@@ -200,14 +194,14 @@ The console app installs the cloud provider's admin console on the hub, on both 
 
    If the hub's ingress certificate isn't signed by a public CA, also set `CURL_CA_BUNDLE` to a file holding the ingress CA, and `KEYCLOAK_BACKEND_URL=http://keycloak.maas-db.svc:8080` so the backend reaches Keycloak inside the cluster ([apps/console/README.md](../../../apps/console/README.md#before-the-first-sync-completes) says why). `HUB_CONTEXT` picks a kubeconfig context other than the current one. The script is safe to rerun and prints no secret value.
 
-   The script reads Keycloak's Route and `maas-db/keycloak-secrets` through the same context as the console, so it expects Keycloak on the hub. With a site labelled `ai-grid/external-services=true`, Keycloak runs on that site, and the script doesn't support that layout yet.
+   The script reads Keycloak's Route and `maas-db/keycloak-secrets` through the same context as the console, so it expects Keycloak on the hub, which comes from the contrib layer. With a site labelled `ai-grid/external-services=true`, Keycloak runs on that site, and the script doesn't support that layout yet.
 
    It creates the OAuthClient `ai-grid-provider-console` and its proxy Secret, the backend's Keycloak user in realm `saas` with Secret `ai-grid-backend-keycloak`, and `ai-grid-backend-git` from the token file. Then it restarts the console.
 5. Open the Route's URL and sign in with an OpenShift login. Add to AI Grid and Remove need a login that may patch ManagedClusters.
 
 Verify: the console pod is Ready (`oc -n ai-grid-provider-console get pods`), the Clusters page lists the ManagedClusters, and the Organizations page lists realm `saas`'s organizations.
 
-Keycloak imports realm `saas` only when it doesn't exist, so a Keycloak restart keeps the backend's user and the organizations made in the console ([apps/keycloak/README.md](../../../apps/keycloak/README.md#realm-imports-and-git-edits)). Earlier versions rebuilt the realm on every start: on a hub where that already deleted them, rerun create-secrets.sh once to recreate the backend's user; organizations made in the console have to be made again.
+Keycloak imports realm `saas` only when it doesn't exist, so a Keycloak restart keeps the backend's user and the organizations made in the console ([contrib/apps/keycloak/README.md](../../../contrib/apps/keycloak/README.md#realm-imports-and-git-edits)). Earlier versions rebuilt the realm on every start: on a hub where that already deleted them, rerun create-secrets.sh once to recreate the backend's user, but organizations made in the console have to be made again.
 
 ## Grid ID
 

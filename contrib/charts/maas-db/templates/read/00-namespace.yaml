@@ -1,0 +1,8 @@
+{{- if eq .Values.mode "read" }}
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: cnpg-system
+  annotations:
+    argocd.argoproj.io/sync-wave: "0"
+{{- end }}

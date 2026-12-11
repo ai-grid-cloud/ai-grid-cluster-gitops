@@ -1,14 +1,6 @@
-# Users granted cluster-admin on the hub through the `ai-grid-admins` Group and
-# its `cluster-admin-ai-grid-admins` ClusterRoleBinding (hub-only; see
-# clusterrolebinding.yaml). Empty by default: a deployment lists its own users
-# in cluster-admins.yaml, which the ApplicationSet reads when it exists.
-# Editing the list edits Group membership; the binding is unaffected.
-# The `cluster-admins` Group itself is managed by OCM, not Git.
-#
-# Entries must be Kubernetes usernames; Group members are not constrained to
-# DNS-1123 resource names, so IdP-qualified names such as "user@domain" are
-# valid.
-cluster_admins: []
-
+# Hub-only ACM resources, enabled per generated release through the
+# local-cluster label: true on the hub, false everywhere else. See
+# hub/00-applicationset.yaml and chart/templates. The user admin grants moved
+# to contrib/apps/cluster-admins, an opt-in application applied by hand.
 hubResources:
   enabled: false

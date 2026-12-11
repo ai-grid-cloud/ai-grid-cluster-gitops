@@ -1,0 +1,13 @@
+{{- if eq .Values.mode "primary" }}
+{{- if .Values.serviceExport.enabled }}
+apiVersion: multicluster.x-k8s.io/v1alpha1
+kind: ServiceExport
+metadata:
+  name: maas-db-rw
+  namespace: maas-db
+  annotations:
+    argocd.argoproj.io/sync-wave: "4"
+    # Part of the primary database: deleting the Application never deletes it.
+    argocd.argoproj.io/sync-options: Delete=false
+{{- end }}
+{{- end }}

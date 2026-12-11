@@ -1,0 +1,7 @@
+# primary renders the primary database, read renders a read replica. The hub
+# ApplicationSet sets this per cluster.
+mode: primary
+
+# gates 20-service-export.yaml; the external-services site profile sets it to false.
+serviceExport:
+  enabled: true

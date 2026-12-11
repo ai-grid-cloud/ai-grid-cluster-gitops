@@ -1,0 +1,5 @@
+apiVersion: v2
+name: external-secrets
+description: Red Hat build of External Secrets Operator (demo stand-in secret delivery)
+type: application
+version: 0.1.0

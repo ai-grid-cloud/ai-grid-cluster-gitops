@@ -35,11 +35,14 @@ deliver its identity, CA and GridNetwork. No enrollment service runs. A dedicate
 (`BOOTSTRAP_PROFILE=dedicated-hub`) isn't labelled, so it generates `rhoai`
 Applications for its sites only, none for itself.
 
-The `maas-db` primary on the hub doesn't depend on the hub's labels: it's
-generated for the hub whatever they are, and every object in
-`apps/maas-db/primary` (the CloudNativePG operator and the `Cluster`)
-carries `Delete=false`, so a Remove or a role change on the hub never deletes
-tenants' keys or subscriptions.
+The `maas-db` primary on the hub doesn't depend on the hub's labels. The
+`maas-db` ApplicationSet in `contrib/apps/maas-db-hub` generates the hub's
+Application whatever its labels are, and `contrib/bootstrap.sh` installs that
+ApplicationSet (see `contrib/README.md`). Every object in
+`contrib/charts/maas-db/templates/primary` (the CloudNativePG operator and the
+`Cluster`) carries the `argocd.argoproj.io/sync-options: Delete=false`
+annotation, so a Remove or a role change on the hub never deletes tenants'
+keys or subscriptions.
 
 ## What a new site still needs
 
@@ -90,13 +93,25 @@ the old role's values for up to about a minute before it converges.
 
 Policies in other apps select the same sites: the tenant Policy
 (`apps/rhoai/hub/03-ingress-clusters-placement.yaml`: the AITenant, the MaaS tenant
-config and the grid `ExternalProvider`) and `maas-db`'s credentials go to
+config and the grid `ExternalProvider`) and `maas-db`'s credentials (from
+`contrib/apps/maas-db-hub`, which `contrib/bootstrap.sh` installs) go to
 sites with role ingress or combined.
-`rhoai-prerequisites` (with the model namespace and its NetworkPolicies, the
-image mirror and the pull secret, and its `rhoai-limitador-redis` Policy on
-every cluster but the hub), Submariner, the sample models and Argo CD's cluster
-registration still go to every managed cluster, site or not, and ACM Search's
-collector to every one but the hub (`apps/acm/manifests/search`).
+
+Other components still go to every managed cluster, site or not:
+
+- `rhoai-prerequisites`: the model namespace and its NetworkPolicies, the
+  image mirror and the pull secret
+- Submariner
+- the sample models
+- Argo CD's cluster registration
+- ACM Search's collector, on every managed cluster but the hub
+  (`apps/acm/manifests/search`)
+
+The contrib `limitador` app's `rhoai-limitador-redis` Policy reaches fewer
+clusters. The `contrib-apps` root ApplicationSet installs it (see
+`contrib/README.md`), and its Placement selects remote sites with role
+`ingress` or `combined` only. It also skips a site labelled
+`ai-grid/external-services=true`, because that site runs its own Redis.
 
 ## Changing a site to ingress or combined
 

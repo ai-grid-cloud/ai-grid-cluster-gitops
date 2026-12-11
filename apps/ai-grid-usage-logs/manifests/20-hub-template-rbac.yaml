@@ -31,8 +31,8 @@
 # spokePolicy.namespace, not just the writer token. Keep that namespace for
 # policy credentials alone.
 #
-# Modelled on apps/keycloak/manifests/public-url-policy.yaml, which does the same
-# thing for Keycloak's public URL.
+# Modelled on contrib/apps/keycloak/base/manifests/public-url-policy.yaml, which
+# does the same thing for Keycloak's public URL.
 #
 # Wave 4: before the Policy in wave 5, after the store that owns the Route.
 apiVersion: v1

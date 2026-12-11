@@ -30,13 +30,10 @@ spec:
           - path: apps/console/application.yaml
           - path: apps/gitops-config/application.yaml
           - path: apps/grid-bootstrap/application.yaml
-          # MaaS state runs on this hub. apps/external-services, which holds it on a
-          # labelled site instead, is applied by hand: a hub that runs it itself
-          # would carry an empty external-services Placement.
-          - path: apps/maas-db/application.yaml
-          - path: apps/keycloak/application.yaml
-          - path: apps/limitador-redis/application.yaml
-          - path: apps/external-secrets/application.yaml
+          # MaaS state runs on this hub through the contrib layer:
+          # BOOTSTRAP_PROFILE=dedicated-hub contrib/bootstrap.sh installs it
+          # after this script. contrib/apps/external-services, which holds it
+          # on a labelled site instead, is applied by hand.
           - path: apps/metallb/application.yaml
           - path: apps/argo-registration/application.yaml
           - path: apps/rhoai/application.yaml
@@ -117,7 +114,8 @@ spec:
   # sample model and the console's catalog (its ApplicationSets and
   # AppProjects), not its GitOpsCluster: argo-registration registers clusters
   # here.
-  # Limitador runs on the sites, so limitador-redis leaves out its storage config.
+  # Limitador runs on the sites. The contrib dedicated-hub root disables the
+  # limitador-redis Secret and storage through chart values.
   # ODF's operator channel follows the hub's OpenShift minor version.
   # A hub labelled ai-grid/odf-operatorgroup=existing keeps its own OperatorGroup.
   templatePatch: |
@@ -136,9 +134,6 @@ spec:
     {{- end }}
     {{- if eq .metadata.name "acm-models" }}
     {{- $_ := set $spec.source "directory" (dict "include" "{facebook-opt-125m-03-applicationset.yaml,maas-03-applicationset.yaml,catalog-03-appprojects.yaml,catalog-04-applicationsets.yaml}") }}
-    {{- end }}
-    {{- if eq .metadata.name "limitador-redis" }}
-    {{- $_ := set $spec.source "directory" (dict "exclude" "{04-limitador-redis-secret.yaml,20-limitador-storage.yaml}") }}
     {{- end }}
     {{- if eq .metadata.name "rhoai" }}
     {{- $_ := set $spec.source "directory" (dict "exclude" "00-managed-cluster-set-binding-grid.yaml") }}

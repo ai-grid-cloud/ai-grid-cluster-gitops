@@ -1,0 +1,5 @@
+apiVersion: v2
+name: maas-db
+description: "PostgreSQL for MaaS: CloudNativePG primary and read replicas (demo stand-in)"
+type: application
+version: 0.1.0

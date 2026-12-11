@@ -1,0 +1,46 @@
+# Root ApplicationSet for the contrib layer: the demo stand-ins and external
+# services the documentation marks as unsupported. Install it with
+# contrib/bootstrap.sh after bootstrap.sh. The dedicated-hub profile uses
+# contrib/applicationset-dedicated-hub.yaml instead. external-services is the
+# alternative, site-hosted topology: it stays hand-applied and is never
+# generated here, like the admin-grants app in contrib/apps/cluster-admins.
+apiVersion: argoproj.io/v1alpha1
+kind: ApplicationSet
+metadata:
+  name: contrib-apps
+  namespace: openshift-gitops
+  annotations:
+    argocd.argoproj.io/sync-options: Prune=false,Delete=false
+spec:
+  goTemplate: true
+  goTemplateOptions: ["missingkey=error"]
+  syncPolicy:
+    applicationsSync: sync
+    # Keep deployed resources when the root or a generated Application is removed.
+    preserveResourcesOnDeletion: true
+  generators:
+    - git:
+        repoURL: https://github.com/ai-grid-cloud/ai-grid-cluster-gitops.git
+        revision: HEAD
+        files:
+          - path: contrib/apps/*/application.yaml
+          # Site-hosted MaaS is applied by hand on a labelled-site fleet. A hub
+          # that runs the contrib root itself must not also generate it.
+          - path: contrib/apps/external-services/application.yaml
+            exclude: true
+          # Admin grants are deployment-specific: shipping them with the demo
+          # layer would hand out cluster-admin. Applied by hand.
+          - path: contrib/apps/cluster-admins/application.yaml
+            exclude: true
+  template:
+    metadata:
+      name: '{{.metadata.name}}'
+      namespace: '{{.metadata.namespace}}'
+    spec:
+      project: '{{.spec.project}}'
+      destination:
+        server: '{{.spec.destination.server}}'
+        namespace: '{{.spec.destination.namespace}}'
+  templatePatch: |
+    {{- $spec := .spec }}
+    spec: {{ $spec | toJson }}

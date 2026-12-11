@@ -1,0 +1,10 @@
+{{- if eq .Values.mode "primary" }}
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: cnpg-system
+  annotations:
+    argocd.argoproj.io/sync-wave: "0"
+    # Part of the primary database: deleting the Application never deletes it.
+    argocd.argoproj.io/sync-options: Delete=false
+{{- end }}

@@ -13,7 +13,8 @@ discover it dynamically:
    the reserved `global` cluster set and registers it with Argo CD.
 2. The repository's ApplicationSets generate applications for each registered
    cluster. RHOAI, the provider gateway and the MaaS database replica wait for
-   the `ai-grid/enabled=true` label:
+   the `ai-grid/enabled=true` label. The maas-db Applications appear only
+   when the hub also runs the contrib layer ([hub onboarding](../hub-onboarding/README.md)):
 
    ```bash
    oc label managedcluster <name> ai-grid/enabled=true
@@ -39,9 +40,10 @@ discover it dynamically:
 
    ```bash
    oc label managedcluster <name> ai-grid/machine-network=192.0.2.0_24
+   ```
 
    A site without a load-balancer provider also declares an L2 range for
-   MetalLB (see `apps/metallb/README.md`); sites that have one skip this:
+   MetalLB (see `apps/metallb/README.md`). Sites that have one skip this:
 
    ```bash
    oc label managedcluster <name> ai-grid/metallb-pool=192.0.2.10-192.0.2.50
@@ -194,7 +196,7 @@ The Policy reads the CA on the hub:
 - When MaaS's shared state is on a cluster labelled
   `ai-grid/external-services=true`, from the same ConfigMap on that cluster,
   through the `external-services-ingress-ca` ManagedClusterView that
-  `apps/external-services` creates in the cluster's hub namespace. ACM
+  the external-services app creates in the cluster's hub namespace. ACM
   refreshes it every five minutes, so a renewed CA follows on its own.
 
 It writes the CA to two places:

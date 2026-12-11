@@ -108,8 +108,8 @@ For the reference providers, use `grid-tenant-1` and `grid-tenant-2` as the IdP 
 Their organization IDs are `42c3e46f-2477-44d7-a85b-d3b43f6b31fa` and
 `53d4f57e-3588-55e8-b96c-4ec54a7c42fa`, respectively. Their password keys are
 `GRID_TENANT_1_TEST_USER_PASSWORD` and `GRID_TENANT_2_TEST_USER_PASSWORD`.
-This change requires freshly installed example realms, as described in the
-[Keycloak README](../../apps/keycloak/README.md#deployment-scope).
+The reference providers need freshly installed example realms, as described in the
+[Keycloak README](../../contrib/apps/keycloak/README.md#deployment-scope).
 
 Run the wrapper only in an authorized environment. Contributors run its input
 checks and shell syntax checks; they do not run the live browserless login.
