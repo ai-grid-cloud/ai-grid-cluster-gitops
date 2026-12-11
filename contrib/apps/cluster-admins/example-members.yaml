@@ -1,0 +1,10 @@
+# The membership example. This file sits outside the path the Application
+# applies, so nothing it contains reaches a cluster until a deployment copies
+# it into manifests/00-group.yaml.
+apiVersion: user.openshift.io/v1
+kind: Group
+metadata:
+  name: ai-grid-admins
+users:
+  - user@idp.example.com
+  - another-user@idp.example.com

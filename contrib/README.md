@@ -6,7 +6,7 @@ Each of them is a demo stand-in: a component that works, but only replaces a ser
 
 ## Layout
 
-* `contrib/apps/` holds the Applications (the Argo CD install units) and, for components without a Helm chart, the manifest directories those Applications install.
+* `contrib/apps/` holds the Applications (the Argo CD install units) and, for components without a Helm chart, the manifest directories those Applications install. `contrib/apps/cluster-admins` is the opt-in admin-grants app: excluded from root discovery, applied by hand.
 * `contrib/charts/` holds the components converted to Helm charts.
 
 Each component also has a wrapper Application at `contrib/apps/<name>/application.yaml`. A wrapper is a small Application that only points Argo CD at the component's real payload. Every wrapper keeps its Application's original name, so other repositories can keep selecting components by file path.

@@ -68,6 +68,19 @@ payload_ok() { # log
 }
 no_root() { ! grep -q 'applicationset.yaml' "$1"; }
 
+# A contrib copy: contrib/bootstrap.sh plus the two contrib roots.
+setup_contrib() {
+  mkdir -p "$1/contrib"
+  cp "$ROOT/contrib/bootstrap.sh" "$1/contrib/"
+  cp "$ROOT/contrib/applicationset.yaml" "$1/contrib/"
+  cp "$ROOT/contrib/applicationset-dedicated-hub.yaml" "$1/contrib/"
+}
+run_contrib() { # dir log [ENV=VAL ...]
+  local dir=$1 log=$2; shift 2; : > "$log"
+  (cd "$dir" && env -i PATH="$T/bin:/usr/bin:/bin" STUB_LOG="$log" \
+    "$@" bash contrib/bootstrap.sh >/dev/null 2>&1)
+}
+
 [ -n "$REAL_OC" ] && echo "   reading argocd.yaml with $REAL_OC" || echo "   no oc on PATH: canned resources (read not exercised)"
 
 setup "$T/default" "$manifest"
@@ -102,5 +115,21 @@ setup "$T/rolloutfail" "$manifest"
 run "$T/rolloutfail" "$T/rolloutfail.log" STUB_ROLLOUT_RC=1 && rc=0 || rc=$?
 check "rollout wait fails: bootstrap fails" [ "$rc" -ne 0 ]
 check "rollout wait fails: root not applied" no_root "$T/rolloutfail.log"
+
+setup_contrib "$T/contrib"
+run_contrib "$T/contrib" "$T/contrib.log" && rc=0 || rc=$?
+check "contrib: bootstrap succeeds" [ "$rc" -eq 0 ]
+check "contrib: applies the contrib root" grep -q "^apply -f contrib/applicationset.yaml\$" "$T/contrib.log"
+check "contrib: external-services not applied" bash -c "! grep -q 'external-services' '$T/contrib.log'"
+check "contrib: root excludes external-services" grep -q "path: contrib/apps/external-services/application.yaml" "$ROOT/contrib/applicationset.yaml"
+check "contrib: cluster-admins not applied" bash -c "! grep -q 'cluster-admins' '$T/contrib.log'"
+check "contrib: root excludes cluster-admins" grep -q "path: contrib/apps/cluster-admins/application.yaml" "$ROOT/contrib/applicationset.yaml"
+
+setup_contrib "$T/contrib-dh"
+run_contrib "$T/contrib-dh" "$T/contrib-dh.log" BOOTSTRAP_PROFILE=dedicated-hub && rc=0 || rc=$?
+check "contrib dedicated-hub: bootstrap succeeds" [ "$rc" -eq 0 ]
+check "contrib dedicated-hub: applies the dedicated-hub root" grep -q "^apply -f contrib/applicationset-dedicated-hub.yaml\$" "$T/contrib-dh.log"
+check "contrib dedicated-hub: disables the limitador Secret and storage" grep -q "redisSecret.enabled" "$ROOT/contrib/applicationset-dedicated-hub.yaml"
+check "contrib dedicated-hub: root excludes cluster-admins" grep -q "path: contrib/apps/cluster-admins/application.yaml" "$ROOT/contrib/applicationset-dedicated-hub.yaml"
 
 echo "bootstrap-controller-resources tests: $((total-fails)) ok, $fails failed"; exit "$fails"

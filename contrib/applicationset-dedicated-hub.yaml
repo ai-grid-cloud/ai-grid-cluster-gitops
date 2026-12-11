@@ -6,7 +6,8 @@
 # Secret and the Limitador storage are disabled because no Limitador runs on
 # this hub; the ServiceExport still renders for the sites that use the Redis.
 # external-services is the alternative, site-hosted topology: it stays
-# hand-applied and is never generated here.
+# hand-applied and is never generated here, like the admin-grants app in
+# contrib/apps/cluster-admins.
 apiVersion: argoproj.io/v1alpha1
 kind: ApplicationSet
 metadata:
@@ -30,6 +31,10 @@ spec:
           # Site-hosted MaaS is applied by hand on a labelled-site fleet. A hub
           # that runs the contrib root itself must not also generate it.
           - path: contrib/apps/external-services/application.yaml
+            exclude: true
+          # Admin grants are deployment-specific: shipping them with the demo
+          # layer would hand out cluster-admin. Applied by hand.
+          - path: contrib/apps/cluster-admins/application.yaml
             exclude: true
   template:
     metadata:

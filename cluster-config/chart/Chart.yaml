@@ -1,7 +1,8 @@
 apiVersion: v2
 name: cluster-admins
 description: >
-  Manages cluster-level configuration, including fleet-wide cluster-admin
-  bindings and hub-only ACM resources.
+  Manages hub-only cluster configuration through ACM, such as the Submariner
+  gateway node labels. The user admin grants live in the opt-in
+  contrib/apps/cluster-admins application.
 type: application
 version: 0.1.0

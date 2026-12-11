@@ -1,15 +1,9 @@
-{{- if .Values.hubResources.enabled }}
-apiVersion: user.openshift.io/v1
-kind: Group
-metadata:
-  name: ai-grid-admins
-users:
-  {{- toYaml .Values.cluster_admins | nindent 2 }}
----
 apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRoleBinding
 metadata:
   name: cluster-admin-ai-grid-admins
+  annotations:
+    argocd.argoproj.io/sync-options: Delete=false
 roleRef:
   apiGroup: rbac.authorization.k8s.io
   kind: ClusterRole
@@ -18,4 +12,3 @@ subjects:
   - apiGroup: rbac.authorization.k8s.io
     kind: Group
     name: ai-grid-admins
-{{- end }}

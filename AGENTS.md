@@ -29,14 +29,14 @@ compliance, or generation state.
 ## Build, Validation, and Development Commands
 
 ```sh
-helm lint cluster-config/chart -f cluster-config/values.yaml -f cluster-config/cluster-admins.yaml
-helm template cluster-config/chart -f cluster-config/values.yaml -f cluster-config/cluster-admins.yaml
+helm lint cluster-config/chart -f cluster-config/values.yaml
+helm template cluster-config/chart -f cluster-config/values.yaml
 bash -n bootstrap.sh docs/acm/cluster-onboarding/import-managed-cluster.sh scripts/set-tenant-repo.sh
 scripts/check-gitops-health-checks.sh
 scripts/set-tenant-repo.sh --check
 ```
 
-Use `helm template` to inspect rendered resources. These checks do not touch a cluster. Do not run `./bootstrap.sh`,
+Use `helm template` to inspect rendered resources. These checks do not touch a cluster. The admin grants live in `contrib/apps/cluster-admins`, an opt-in application applied by hand, so the commands above never render them. Do not run `./bootstrap.sh`,
 cluster import, credential-seeding, or other cluster-mutating scripts while contributing. Leave the live MaaS OIDC smoke
 test to an authorized operator.
 

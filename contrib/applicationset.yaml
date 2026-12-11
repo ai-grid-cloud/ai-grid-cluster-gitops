@@ -3,7 +3,7 @@
 # contrib/bootstrap.sh after bootstrap.sh. The dedicated-hub profile uses
 # contrib/applicationset-dedicated-hub.yaml instead. external-services is the
 # alternative, site-hosted topology: it stays hand-applied and is never
-# generated here.
+# generated here, like the admin-grants app in contrib/apps/cluster-admins.
 apiVersion: argoproj.io/v1alpha1
 kind: ApplicationSet
 metadata:
@@ -27,6 +27,10 @@ spec:
           # Site-hosted MaaS is applied by hand on a labelled-site fleet. A hub
           # that runs the contrib root itself must not also generate it.
           - path: contrib/apps/external-services/application.yaml
+            exclude: true
+          # Admin grants are deployment-specific: shipping them with the demo
+          # layer would hand out cluster-admin. Applied by hand.
+          - path: contrib/apps/cluster-admins/application.yaml
             exclude: true
   template:
     metadata:
